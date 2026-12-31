@@ -1,0 +1,24 @@
+name: Takanta
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -B build -A x64
+      - run: cmake --build build --config Release --parallel 3
+      - run: ctest --test-dir build -C Release --output-on-failure
+      - run: ./build/Release/Snapshot.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Takanta-0.3.0-Windows-x64
+          path: |
+            build/Takanta_artefacts/Release/VST3/
+            build/Takanta_artefacts/Release/Standalone/*.exe
+            Takanta.png
+            Medaljonki.png
+            Medaljonki.csv
+            README.md
+          if-no-files-found: error
