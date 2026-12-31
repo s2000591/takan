@@ -1,4 +1,4 @@
-# Täkäntä 0.2.0
+# Täkäntä 0.3.0
 
 Kahdeksanääninen stereosyntetisaattori. Kuvio ohjaa loimen ja kuteen sekoitusta erikseen jokaiselle 16 osasävelelle. Soita pitkä sointu ja muuta lähdettä kesken äänen. Aloitusääni on **Jousisto + Hengitys**. Kello on valittavissa erikseen.
 
@@ -12,8 +12,8 @@ Valitse loimi ja kude itsenäisesti. Molemmissa valikoissa on 15 vaihtoehtoa, yh
 | Saha ja Kantti | Toimikas, 8 riviä/s | Parilliset osasävelet ilmestyvät ja katoavat |
 | Urut ja Vaski | Salmiakki, 3 riviä/s | Urkupillien rekisterit ja pehmeä vaskien aluke |
 | Säröbasso ja Puu | Solut 110, 12 riviä/s | Lyhyt kopautus ja täyteläinen basso |
-| Vokaali ja Kuiskaus | Medaljonki 30, 2 riviä/s | Samoilla formanteilla soiva ääni ja huokaus |
-| Ontto ja Prisma | Matto 90, 5 riviä/s | Kaksi erilaista harmonista spektriä |
+| Vokaali ja Kuiskaus | Medaljonki, siemen 5, 2 riviä/s | Samoilla formanteilla soiva ääni ja huokaus |
+| Ontto ja Prisma | Solumatto 90, 5 riviä/s | Kaksi erilaista harmonista spektriä |
 | Kielipilli ja Kello | Salmiakki, 3 riviä/s | Alkuperäisen version pari |
 
 ### Omat aallot
@@ -22,15 +22,33 @@ Kummankin lähteen **Tuo WAV** lukee yhden kokonaisen aaltojakson vasemmasta kan
 
 Molemmat spektrit, lähdevalinnat ja säätimet tallentuvat isännän projektiin. Alkuperäisiä WAV-tiedostoja ei tarvita projektin avaamisessa. Spektrin voi valita uudelleen Oma WAV -kohdasta.
 
-## Kuviot ja solmukartat
+## Mattogeneraattori
 
-Toimikas, Salmiakki ja Aallot ovat laskennallisia peruskuvioita. Solut käyttää yksiulotteista soluautomaattia (30, 90, 110 tai 150). Matto peilaa automaatin tuloksen ja lisää raidat.
+Valitse Kuvio-valikosta jokin seitsemästä mattokuviosta. Aloita Kukkakentästä, värinä Pellava, siemen 5 ja haarat 3. Vaihda sitten Medaljonkiin. Molemmissa on sama peruskenttä. Valkoinen kehys näyttää ääneen vaikuttavan rivin.
 
-Medaljonki tuottaa neljä omaa persialaisista medaljonkimatoista inspiroitua sommitelmaa. Muunnelman numero 30, 90, 110 tai 150 valitsee taustavärin, koristeiden muodon ja köynnösten asennon. Nämä ovat kiinteitä kuvioversioita. Tässä tilassa ei käytetä soluautomaattia. Keskellä on sakarainen medaljonki riipuksineen, kulmissa neljänneskuviot ja ympärillä kukkareunus. Katso [Metin esimerkki](https://www.metmuseum.org/art/collection/search/452187) ja [Encyclopaedia Iranican kuvaus ruutupiirroksista](https://www.iranicaonline.org/articles/carpets-iv/).
+| Kuvio | Rakenne |
+|---|---|
+| Medaljonki | Pitkänomainen, 12-sakarainen keskusta, riippukoristeet ja kaartuvat kukkakulmat. |
+| Kukkakenttä | Toisiaan yhdistävät kukat ja lehtiköynnökset ilman keskustaa tai kulmapaloja. |
+| Köynnös | Spiraaleja, pieneneviä versohaaroja ja saniaisia. |
+| Herati | Vinoneliöverkko, lehtiparit ja ruusukkeet. |
+| Puutarha | Kehystetyt kukka- ja puuruudut. |
+| Tähtiruutu | Geometrinen toisto, ristit ja sakarat. |
+| Elämänpuu | Keskivarresta ulospäin haarautuva fraktaali. Pisimmillä oksilla on enimmillään seitsemän haarautumistasoa. |
 
-* Yksi kartta on 384 × 608 solmua ja siinä on yhdeksän lankaväriä. Kukin 24 × 19 solmun alue ohjaa yhden osasävelen sekoitusta yhdellä aikarivillä. Värien painot ovat Rug.h-tiedostossa. Vaaleat ja siniset värit suosivat kudetta, punaiset loimea. Näytön valkoinen kehys kertoo soitettavan rivin.
-* PNG vie puhtaan kuvion ilman kehystä. Yksi pikseli on yksi solmu. CSV sisältää saman kartan ylhäältä alaspäin ja vasemmalta oikealle. Yksi rivi vastaa 384 pilkuilla erotettua #RRGGBB-väriä. Vientipainikkeet toimivat Medaljonki-tilassa.
-* Fyysistä mattoa varten sovita värit saatavilla oleviin lankoihin. Valitse pohjarakenne, solmutapa ja tiheys sekä tarkista mittasuhteet koepalalla. Esimerkiksi neljä solmua sentillä kumpaankin suuntaan tuottaisi laskennallisesti 96 × 152 cm:n kuvion. Kartta ei sisällä kudontakoneen ohjaustietoja.
+Sommitelmat ovat omia kokeiluja. Vaikutteita on saatu persialaisista matoista. Esimerkiksi [Metin kokoelmassa](https://www.metmuseum.org/art/collection/search/452187) näkyy medaljonki ja kulma-aiheita.
+
+**Uusi kuvio** arpoo toisen siemenen väliltä 1–12. Voit myös valita saman numeron myöhemmin. **Haarat** 1–3 muuttaa yksityiskohtien määrää. Väripaletit Matara, Pellava, Indigo, Petrooli ja Kanerva vaihtavat lankojen sävyjä. Sävyn rooli sekoituksessa säilyy, joten pelkkä paletin vaihto ei vaikuta ääneen. Isäntä tallentaa kuvion, siemenen, haarat ja paletin.
+
+Seitsemän sommittelua, 12 siementä ja kolme haaratasoa antavat 252 erilaista modulaatiokarttaa. Kullekin voi valita viisi väritystä. Ääniketju käyttää valmiiksi laskettua 16 × 32 karttaa. Jokaisessa solussa on vastaavan alueen 96 × 76 väripisteen keskiarvosta laskettu loimen paino. Yksittäiset pienet oksat voivat näkyä selvästi ja vaikuttaa ääneen vain vähän.
+
+Aiemmat peruskuviot Toimikas, Salmiakki ja Aallot sekä soluautomaatit Solut ja Solumatto toimivat edelleen. Soluautomaattien sääntö on 30, 90, 110 tai 150. Version 0.2 Medaljonki on korvattu uudella mallilla, joten sen vanhat soinnit muuttuvat.
+
+## Kuvien vienti
+
+Valitse 1536 × 2432 tai 3072 × 4864 ja paina PNG tai CSV. Isompi kuva piirretään uudelleen kahdeksalla pisteellä kumpaakin alkuperäistä koordinaattiyksikköä kohti. Piirto ja tiedostoon tallennus voivat pysäyttää käyttöliittymän hetkeksi. Äänisäie ei piirrä kuvia. Vientikoko ei muuta ääntä.
+
+PNG on kartta ilman soittorivin merkintää. CSV sisältää vastaavan ruudukon #RRGGBB-väreinä ylhäältä alas ja vasemmalta oikealle. Isompi CSV vie noin 120 Mt. Kuvat on mitoitettu tarkkaan katseluun. Jos käytät niitä solmimiseen, sovita ruututiheys ensin maton fyysiseen kokoon ja tee koepala. Tiedostot eivät sisällä kudontakoneen ohjaustietoja.
 
 ## Asennus ja testit
 
@@ -44,4 +62,11 @@ cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
 ```
 
-Moottoritesti onnistuu myös ilman JUCE:a komennolla `g++ -std=c++17 -O2 Test.cpp -o test && ./test`. Mukana ovat kuusi kuviota kolmella näytetaajuudella, neljän kartan symmetria ja värit, WAV-spektrin analyysi ja kaikki 225 paria pidetyllä nuotilla. Windowsin Snapshot testaa myös projektitilan palautuksen, kuvan ja karttojen viennin.
+Moottoritesti onnistuu myös ilman JUCE:a komennolla `g++ -std=c++17 -O2 Test.cpp -o test && ./test`. Testi käy läpi 12 kuviota kolmella näytetaajuudella, tarkistaa näytekarttojen symmetrian ja vertaa piirrosten vaikutusta äänen ohjaustaulukkoon. Se tarkistaa myös WAV-spektrin ja 225 lähdeparia pidetyllä nuotilla. Windowsin Snapshot testaa projektitilan palautuksen sekä PNG- ja CSV-viennin.
+
+Jos muutat Rug.h-tiedoston geometriaa tai painoja, päivitä myös RugMix.inc ja aja testit ennen julkaisua. Generaattori tarkistaa kaikkien 252 ohjauskartan yksilöllisyyden.
+
+```sh
+g++ -std=c++17 -O3 Generate.cpp -o generate
+./generate RugMix.inc
+```

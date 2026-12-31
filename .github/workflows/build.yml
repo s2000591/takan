@@ -13,7 +13,7 @@ jobs:
       - run: ./build/Release/Snapshot.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: Takanta-0.2.0-Windows-x64
+          name: Takanta-0.3.0-Windows-x64
           path: |
             build/Takanta_artefacts/Release/VST3/
             build/Takanta_artefacts/Release/Standalone/*.exe

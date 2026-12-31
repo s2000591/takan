@@ -5,7 +5,7 @@
 int main() {
     loom::Engine e;
     for(double rate:{44100.,48000.,96000.}) {
-        for(int design=0;design<6;++design) {
+        for(int design=0;design<5+loom::Rug::Styles;++design) {
             e.prepare(rate);
             e.pattern.select(design,90);
             if(design==3) check(e.pattern.bits[1]==320);
@@ -26,18 +26,24 @@ int main() {
             check(e.tick(1,1,.2f).r==0);
         }
     }
-    for(int variant=0;variant<4;variant++){
-        const auto& r=loom::rug(variant);
-        unsigned colours=0;
-        for(int y=0;y<r.height;y++)for(int x=0;x<r.width;x++){
-            auto c=r.pixels[y*r.width+x];
-            check(c<r.Count);colours|=1u<<c;
-            check(c==r.pixels[y*r.width+r.width-1-x]);
-            check(c==r.pixels[(r.height-1-y)*r.width+x]);
+    for(int style=0;style<loom::Rug::Styles;style++){
+        for(int variant=0;variant<3;variant++){
+            loom::Rug r(style,variant,variant+1,variant);
+            auto mix=r.audio();
+            loom::Pattern pattern;
+            pattern.select(style+5,90,variant,variant+1);
+            for(int i=0;i<512;i++){
+                float b=pattern.amount(i/16,i%16);
+                check(b>=0&&b<=1&&std::abs(b-mix[i]/255.f)<.01f);
+            }
+            for(int y=0;y<r.height/2;y++)for(int x=0;x<r.width/2;x++){
+                auto c=r.pixels[y*r.width+x];
+                check(c<r.Count);
+                check(c==r.pixels[y*r.width+r.width-1-x]);
+                check(c==r.pixels[(r.height-1-y)*r.width+x]);
+            }
+            pattern.select(3,90);check(pattern.map<0);
         }
-        check(colours==(1u<<r.Count)-1);
-        for(float b:r.blend)check(b>=0&&b<=1);
-        if(variant)check(r.blend!=loom::rug(variant-1).blend);
     }
     loom::Spectrum spectrum{};
     float wav[256]{};

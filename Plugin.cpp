@@ -4,7 +4,9 @@
 namespace {
 using namespace juce;
 using State = AudioProcessorValueTreeState;
-const StringArray cloths {"Toimikas", "Salmiakki", "Aallot", "Solut", "Matto", "Medaljonki"};
+const StringArray cloths {"Toimikas", "Salmiakki", "Aallot", "Solut", "Solumatto", "Medaljonki",
+    String::fromUTF8("Kukkakenttä"),String::fromUTF8("Köynnös"),"Herati","Puutarha",
+    String::fromUTF8("Tähtiruutu"),String::fromUTF8("Elämänpuu")};
 const StringArray rules {"30","90","110","150"};
 
 const StringArray sources{
@@ -30,6 +32,10 @@ State::ParameterLayout parameters() {
             p.add(std::make_unique<AudioParameterFloat>(ParameterID{key,1},key,0.f,1.f,i?0.f:1.f));
         }
     }
+    p.add(std::make_unique<AudioParameterInt>(ParameterID{"seed",1},"Siemen",1,loom::Rug::seeds,1));
+    p.add(std::make_unique<AudioParameterInt>(ParameterID{"branches",1},"Haarat",1,3,3));
+    p.add(std::make_unique<AudioParameterChoice>(ParameterID{"palette",1},String::fromUTF8("Värit"),
+        StringArray{"Matara","Pellava","Indigo","Petrooli","Kanerva"},0));
     return p;
 }
 
@@ -56,7 +62,9 @@ public:
     void readPattern(loom::Pattern& p) {
         const int codes[]{30,90,110,150};
         p.select(int(state.getRawParameterValue("cloth")->load()),
-                 codes[std::clamp(int(state.getRawParameterValue("rule")->load()),0,3)]);
+                 codes[std::clamp(int(state.getRawParameterValue("rule")->load()),0,3)],
+                 int(state.getRawParameterValue("seed")->load())-1,
+                 int(state.getRawParameterValue("branches")->load()));
     }
     const String getName() const override { return "Takanta"; }
     void prepareToPlay(double rate,int) override { synth.prepare(rate); }
@@ -123,10 +131,23 @@ public:
 
 using Rug=loom::Rug;
 Image textile(const Rug& r){
-    Image bitmap(Image::RGB,Rug::width,Rug::height,false);
+    Image bitmap(Image::RGB,r.width,r.height,false);
     Image::BitmapData map(bitmap,Image::BitmapData::writeOnly);
-    for(int y=0;y<Rug::height;y++)for(int x=0;x<Rug::width;x++)
-        map.setPixelColour(x,y,Colour(0xff000000u|Rug::palette[r.pixels[y*Rug::width+x]]));
+    for(int y=0;y<r.height;y++)for(int x=0;x<r.width;x++)
+        map.setPixelColour(x,y,Colour(0xff000000u|r.palette[r.pixels[y*r.width+x]]));
+    return bitmap;
+}
+Image previewRug(const Rug& r){
+    Image bitmap(Image::RGB,384,608,false);
+    Image::BitmapData map(bitmap,Image::BitmapData::writeOnly);
+    for(int y=0;y<608;y++)for(int x=0;x<384;x++){
+        int red=0,green=0,blue=0,n=r.scale*r.scale;
+        for(int v=0;v<r.scale;v++)for(int u=0;u<r.scale;u++){
+            auto rgb=r.palette[r.pixels[(y*r.scale+v)*r.width+x*r.scale+u]];
+            red+=rgb>>16;green+=(rgb>>8)&255;blue+=rgb&255;
+        }
+        map.setPixelColour(x,y,Colour::fromRGB(uint8_t(red/n),uint8_t(green/n),uint8_t(blue/n)));
+    }
     return bitmap;
 }
 bool writeRug(const Rug& r,const File& path,bool csv){
@@ -136,14 +157,16 @@ bool writeRug(const Rug& r,const File& path,bool csv){
         if(!out.openedOk())return false;
         if(csv){
             StringArray colours;
-            for(auto rgb:Rug::palette)colours.add("#"+String::toHexString(int(rgb)).paddedLeft('0',6).toUpperCase());
-            for(int y=0;y<Rug::height;y++){
-                String line;
-                for(int x=0;x<Rug::width;x++){
-                    if(x)line<<",";
-                    line<<colours[r.pixels[y*Rug::width+x]];
+            for(auto rgb:r.palette)colours.add("#"+String::toHexString(int(rgb)).paddedLeft('0',6).toUpperCase());
+            std::string line;
+            line.reserve(size_t(r.width)*8);
+            for(int y=0;y<r.height;y++){
+                line.clear();
+                for(int x=0;x<r.width;x++){
+                    line.append(colours[r.pixels[y*r.width+x]].toRawUTF8(),7);
+                    line.push_back(x==r.width-1?'\n':',');
                 }
-                out<<line<<"\n";
+                if(!out.write(line.data(),line.size()))return false;
             }
         }else if(!PNGImageFormat().writeImageToStream(textile(r),out))return false;
         out.flush();
@@ -155,27 +178,33 @@ bool writeRug(const Rug& r,const File& path,bool csv){
 class Panel final:public AudioProcessorEditor,private Timer {
     Instrument& inst;
     loom::Pattern image;
-    ComboBox cloth,rule,source[2];
+    ComboBox cloth,rule,source[2],palette,scaleBox;
+    Slider seed,branches;
+    TextButton next{"Uusi kuvio"};
     TextButton load[2],png{"PNG"},csv{"CSV"};
     Slider knob[4];
     Label feedback;
-    std::unique_ptr<State::ComboBoxAttachment> clothLink,ruleLink,sourceLink[2];
-    std::unique_ptr<State::SliderAttachment> links[4];
+    std::unique_ptr<State::ComboBoxAttachment> clothLink,ruleLink,sourceLink[2],paletteLink;
+    std::unique_ptr<State::SliderAttachment> links[4],seedLink,branchLink;
     std::unique_ptr<FileChooser> dialog;
     Image carpet;
-    const Rug* rendered=nullptr;
+    std::shared_ptr<const Rug> rendered;
     const Colour ochre{0xffefb66e},turq{0xff71c8bf};
     void refresh(){
         inst.readPattern(image);
-        rule.setEnabled(image.type>=3);
-        png.setEnabled(image.designMap!=nullptr);csv.setEnabled(image.designMap!=nullptr);
-        if(rendered!=image.designMap){
-            rendered=image.designMap;
-            if(rendered)carpet=textile(*rendered);
+        int tint=std::clamp(int(inst.state.getRawParameterValue("palette")->load()),0,Rug::palettes-1);
+        bool show=image.map>=0;
+        rule.setEnabled(image.type==3||image.type==4);
+        rule.setVisible(!show);palette.setVisible(show);
+        for(auto* c:std::array<Component*,6>{&seed,&branches,&next,&png,&csv,&scaleBox})c->setEnabled(show);
+        if(show&&(!rendered||Rug::index(rendered->style,rendered->seed,rendered->depth)!=image.map||rendered->colour!=tint)){
+            rendered=std::make_shared<Rug>(image.type-5,(image.map/Rug::depths)%Rug::seeds,
+                                           image.map%Rug::depths+1,tint);
+            carpet=previewRug(*rendered);
             repaint();
-        }
+        }else if(!show&&rendered){rendered.reset();repaint();}
     }
-    void timerCallback()override{refresh();repaint(16,44,398,620);}
+    void timerCallback()override{refresh();repaint(16,12,398,652);}
     void importWave(int side,const File& file){
         AudioFormatManager formats;formats.registerBasicFormats();
         std::unique_ptr<AudioFormatReader> reader(formats.createReaderFor(file));
@@ -198,39 +227,62 @@ class Panel final:public AudioProcessorEditor,private Timer {
           });
     }
     void exportMap(bool asCSV){
-        const auto* r=image.designMap;if(!r)return;
+        auto r=rendered;if(!r)return;
+        int scale=scaleBox.getSelectedId()==2?8:4;
         String suffix=asCSV?".csv":".png";
-        auto name=File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("Takanta-"+String(r->version+1)+suffix);
+        String stem="Takanta-"+String(r->style+1)+"-"+String(r->seed+1)+"-"+String(r->depth)+"-"+String(r->colour+1)+"-"+String(384*scale);
+        auto name=File::getSpecialLocation(File::userDocumentsDirectory).getChildFile(stem+suffix);
         dialog=std::make_unique<FileChooser>("Vie solmukartta",name,"*"+suffix);
         dialog->launchAsync(FileBrowserComponent::saveMode|FileBrowserComponent::canSelectFiles|
                              FileBrowserComponent::warnAboutOverwriting,
-          [safe=Component::SafePointer<Panel>(this),asCSV,r](const FileChooser& fc){
+          [safe=Component::SafePointer<Panel>(this),asCSV,r,scale](const FileChooser& fc){
             auto f=fc.getResult();
             if(safe==nullptr||f==File{})return;
-            bool ok=writeRug(*r,f,asCSV);
+            bool ok=scale==r->scale?writeRug(*r,f,asCSV):
+                writeRug(Rug(r->style,r->seed,r->depth,r->colour,scale),f,asCSV);
             safe->feedback.setText(ok?"Tallennettu  /  "+f.getFileName():String("Tallennus ei onnistunut"),dontSendNotification);
           });
     }
 public:
     explicit Panel(Instrument& processor):AudioProcessorEditor(processor),inst(processor){
-        setSize(844,680);
+        setSize(884,684);
         addAndMakeVisible(cloth);addAndMakeVisible(rule);
         cloth.addItemList(cloths,1);rule.addItemList(rules,1);
-        cloth.setBounds(438,299,224,35);
-        rule.setBounds(677,299,137,35);
+        cloth.setBounds(438,254,230,34);
+        rule.setBounds(684,254,171,34);
+        addAndMakeVisible(palette);palette.setBounds(rule.getBounds());
+        palette.addItemList(StringArray{"Matara","Pellava","Indigo","Petrooli","Kanerva"},1);
+        paletteLink=std::make_unique<State::ComboBoxAttachment>(inst.state,"palette",palette);
+        for(auto* k:{&seed,&branches}){
+            addAndMakeVisible(*k);
+            k->setSliderStyle(Slider::IncDecButtons);
+            k->setTextBoxStyle(Slider::TextBoxLeft,false,43,29);
+        }
+        seed.setBounds(438,318,130,30);branches.setBounds(588,318,130,30);
+        seedLink=std::make_unique<State::SliderAttachment>(inst.state,"seed",seed);
+        branchLink=std::make_unique<State::SliderAttachment>(inst.state,"branches",branches);
+        addAndMakeVisible(next);next.setBounds(738,318,117,30);
+        next.onClick=[this]{
+            int current=int(seed.getValue());
+            inst.setPlain("seed",1+(current+Random::getSystemRandom().nextInt(Rug::seeds-1))%Rug::seeds);
+            refresh();
+        };
+        addAndMakeVisible(scaleBox);
+        scaleBox.addItem("1536 x 2432",1);scaleBox.addItem("3072 x 4864",2);
+        scaleBox.setSelectedId(2);scaleBox.setBounds(438,621,190,34);
         clothLink=std::make_unique<State::ComboBoxAttachment>(inst.state,"cloth",cloth);
         ruleLink=std::make_unique<State::ComboBoxAttachment>(inst.state,"rule",rule);
         for(int i=0;i<2;i++){
             addAndMakeVisible(source[i]);addAndMakeVisible(load[i]);
-            source[i].addItemList(sources,1);source[i].setBounds(438,115+81*i,260,36);
+            source[i].addItemList(sources,1);source[i].setBounds(438,92+61*i,293,33);
             source[i].setColour(ComboBox::textColourId,i?turq:ochre);
             sourceLink[i]=std::make_unique<State::ComboBoxAttachment>(inst.state,lanes[i],source[i]);
-            load[i].setButtonText("Tuo WAV");load[i].setBounds(712,115+81*i,102,36);
+            load[i].setButtonText("Tuo WAV");load[i].setBounds(744,92+61*i,111,33);
             load[i].onClick=[this,i]{choose(i);};
         }
         const char* ids[]{"speed","depth","tail","level"};
         for(int i=0;i<4;i++){
-            addAndMakeVisible(knob[i]);knob[i].setBounds(431,377+i*59,387,28);
+            addAndMakeVisible(knob[i]);knob[i].setBounds(431,382+i*54,429,27);
             knob[i].setSliderStyle(Slider::LinearHorizontal);
             knob[i].setTextBoxStyle(Slider::TextBoxRight,false,64,26);
             knob[i].setColour(Slider::trackColourId,ochre);
@@ -238,11 +290,11 @@ public:
             links[i]=std::make_unique<State::SliderAttachment>(inst.state,ids[i],knob[i]);
             knob[i].setNumDecimalPlacesToDisplay(2);
         }
-        addAndMakeVisible(feedback);feedback.setBounds(433,237,390,23);
+        addAndMakeVisible(feedback);feedback.setBounds(433,191,431,23);
         feedback.setColour(Label::textColourId,Colour(0xffb7bcc5));
         feedback.setText(String::fromUTF8("Oma WAV käyttää yhden jakson 16 osasäveltä."),dontSendNotification);
         addAndMakeVisible(png);addAndMakeVisible(csv);
-        png.setBounds(679,616,62,32);csv.setBounds(752,616,62,32);
+        png.setBounds(644,621,98,34);csv.setBounds(757,621,98,34);
         png.onClick=[this]{exportMap(false);};csv.onClick=[this]{exportMap(true);};
         refresh();startTimerHz(30);
     }
@@ -250,10 +302,10 @@ public:
         g.fillAll(Colour(0xff161922));
         const int row=std::clamp(inst.row.load(),0,31);
         g.setColour(ochre);g.setFont(26.f);
-        g.drawText(String::fromUTF8("T Ä K Ä N T Ä"),438,24,235,38,Justification::centredLeft);
+        g.drawText(String::fromUTF8("T Ä K Ä N T Ä"),438,13,235,38,Justification::centredLeft);
         g.setFont(14.f);g.setColour(Colour(0xffb7bcc5));
-        g.drawText("0.2.0",733,30,81,27,Justification::centredRight);
-        g.drawText(rendered?String::fromUTF8("384 x 608   /   9 väriä"):String::fromUTF8("Osasävelet   1 – 16"),22,15,236,25,Justification::centredLeft);
+        g.drawText("0.3.0",774,19,81,27,Justification::centredRight);
+        g.drawText(rendered?String::fromUTF8("Solmukartta   /   16 väriä"):String::fromUTF8("Osasävelet   1 – 16"),22,15,236,25,Justification::centredLeft);
         g.drawText("Rivi "+String(row+1)+" / 32",262,15,144,25,Justification::centredRight);
         if(rendered)g.drawImageAt(carpet,22,50);
         else for(int y=0;y<32;y++)for(int x=0;x<16;x++){
@@ -262,15 +314,19 @@ public:
             g.fillRoundedRectangle(float(22+x*24+(a?3:0)),float(50+y*19+(a?1:4)),a?18.f:23.f,a?17.f:11.f,2.f);
         }
         g.setColour(Colours::white);g.drawRect(20,50+19*row,388,19,1);
-        g.setColour(ochre);g.drawText("LOIMI",438,87,235,22,Justification::centredLeft);
-        g.setColour(turq);g.drawText("KUDE",438,168,235,22,Justification::centredLeft);
+        g.setColour(ochre);g.drawText("LOIMI",438,65,235,22,Justification::centredLeft);
+        g.setColour(turq);g.drawText("KUDE",438,127,235,22,Justification::centredLeft);
         g.setColour(Colours::white);
-        g.drawText("Kuvio",438,271,176,22,Justification::centredLeft);
-        g.drawText(rendered?String("Muunnelma"):String::fromUTF8("Sääntö"),677,271,137,22,Justification::centredLeft);
+        g.drawText("Kuvio",438,228,176,22,Justification::centredLeft);
+        g.drawText(rendered?String::fromUTF8("Värit"):String::fromUTF8("Sääntö"),684,228,170,22,Justification::centredLeft);
+        g.setColour(rendered?ochre:Colour(0xff959ca5));
+        g.drawText("Siemen",438,293,130,22,Justification::centredLeft);
+        g.drawText("Haarat",588,293,130,22,Justification::centredLeft);
+        g.setColour(Colours::white);
         const char* titles[]{"Nopeus (riviä/s)","Kontrasti","Häntä (s)","Taso"};
-        for(int i=0;i<4;i++)g.drawText(String::fromUTF8(titles[i]),438,353+i*59,235,22,Justification::centredLeft);
+        for(int i=0;i<4;i++)g.drawText(String::fromUTF8(titles[i]),438,359+i*54,235,22,Justification::centredLeft);
         g.setColour(rendered?ochre:Colour(0xffb7bcc5));
-        g.drawText(rendered?"Vie solmukartta":"Vienti  /  Medaljonki",438,616,235,32,Justification::centredLeft);
+        g.drawText(rendered?"Vie solmukartta":"Valitse mattokuvio vientiin",438,592,372,24,Justification::centredLeft);
     }
 };
 AudioProcessorEditor* Instrument::createEditor(){return new Panel(*this);}

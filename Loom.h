@@ -7,20 +7,27 @@
 
 namespace loom {
 constexpr int columns = 16, rows = 32;
+#include "RugMix.inc"
+static_assert(std::size(rugMix)==Rug::Styles*Rug::seeds*Rug::depths);
 struct Pattern {
     std::array<unsigned, rows> bits{};
-    const Rug* designMap=nullptr;
+    int map=-1;
     float amount(int y,int x)const{
-        return designMap?designMap->blend[y*columns+x]:(warp(y,x)?1.f:0.f);
+        return map>=0?rugMix[map][y*columns+x]/255.f:(warp(y,x)?1.f:0.f);
     }
     int type = -1, rule = -1;
     bool warp(int row, int x) const { return (bits[row % rows] >> x) & 1u; }
-    void select(int design, int code) {
+    void select(int design,int code,int seed=0,int depth=3) {
+        if(design>=5){
+            type=design;rule=code;
+            map=Rug::index(std::clamp(design-5,0,int(Rug::Styles)-1),
+                std::clamp(seed,0,Rug::seeds-1),std::clamp(depth,1,Rug::depths));
+            return;
+        }
         if (type == design && rule == code) return;
         type = design;
         rule = code;
-        designMap=design==5?&rug(code==30?0:code==90?1:code==110?2:3):nullptr;
-        if(designMap)return;
+        map=-1;
         unsigned ca = 1u << 7;
         for (int y = 0; y < rows; ++y) {
             unsigned next = 0;
@@ -197,7 +204,7 @@ struct Engine {
     float slew=.002f, release=.0001f, depth=1, gain=.20f;
     std::array<float,columns> mix{};
     void prepare(double sr) {
-        (void)rug(0); *this=Engine{};
+        *this=Engine{};
         rate=sr;
         slew=float(1-std::exp(-1/(sr*.009)));
         pattern.select(1,90);
