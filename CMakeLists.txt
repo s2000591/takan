@@ -17,7 +17,7 @@ include(FetchContent)
 FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
     GIT_TAG 8.0.17-security GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
-juce_add_plugin(Takanta COMPANY_NAME "s2000591" BUNDLE_ID fi.s2000591.takanta
+juce_add_plugin(Takanta COMPANY_NAME "Attic Workshop" BUNDLE_ID fi.s2000591.takanta
     PLUGIN_MANUFACTURER_CODE Sgoh PLUGIN_CODE Tkan
     FORMATS VST3 Standalone PRODUCT_NAME "Takanta"
     IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE)
